@@ -163,6 +163,8 @@ class PatchUpdaterTests(unittest.TestCase):
             patched_container = (init_dir / 'container.rs').read_text(encoding='utf-8')
             self.assertIn('const ARCH_REPOSITORY: &str = "zamkara/kiri-archlinux"', patched_linux)
             self.assertIn('pub fn run_cli(args: &[String])', patched_linux)
+            self.assertIn('pub use crate::update::is_test_build;', patched_linux)
+            self.assertIn('pub fn stop_engine() -> io::Result<()>', patched_linux)
             self.assertNotIn('update_state("package"', patched_mod)
             self.assertIn('exec \\"$2\\" ui', patched_mod)
             self.assertIn('super::window::copy(text)', patched_k8s)
