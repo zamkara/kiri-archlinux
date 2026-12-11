@@ -325,9 +325,25 @@ def patch_tree(root: pathlib.Path, repository: str = 'zamkara/kiri-archlinux') -
         Some("update") => window(&args),"""
         if old_update_cmd not in main_text:
             old_update_cmd = old_update_cmd.replace(' if !docker::is_container_update(&args[1..])', '')
-        if old_update_cmd not in main_text:
-            raise SystemExit('Could not find Some("update") branch in crates/kiri/src/main.rs')
-        main_text = main_text.replace(old_update_cmd, new_update_cmd, 1)
+        if old_update_cmd in main_text:
+            main_text = main_text.replace(old_update_cmd, new_update_cmd, 1)
+        else:
+            dispatch = '        Some(Command::Update(rest)) => update::run(rest),'
+            if main_text.count(dispatch) != 1:
+                raise SystemExit('Could not find update dispatch in crates/kiri/src/main.rs')
+            native_dispatch = """        Some(Command::Update(rest)) => {
+            #[cfg(all(target_os = "linux", feature = "window"))]
+            {
+                if rest.iter().any(|arg| arg == "--forge") {
+                    update::run(rest)
+                } else {
+                    ui::linux::update::run_cli(rest)
+                }
+            }
+            #[cfg(not(all(target_os = "linux", feature = "window")))]
+            update::run(rest)
+        },"""
+            main_text = main_text.replace(dispatch, native_dispatch, 1)
         main_rs.write_text(main_text, encoding='utf-8')
 
     ui_mod = root / 'crates/kiri/src/ui/mod.rs'
@@ -341,9 +357,13 @@ def patch_tree(root: pathlib.Path, repository: str = 'zamkara/kiri-archlinux') -
         }
         return;
     }"""
-        if old_linux_branch not in mod_text:
-            raise SystemExit('Could not find Linux update_state("package") branch in crates/kiri/src/ui/mod.rs')
-        mod_text = mod_text.replace(old_linux_branch, '', 1)
+        if old_linux_branch in mod_text:
+            mod_text = mod_text.replace(old_linux_branch, '', 1)
+        else:
+            linux_policy = '    #[cfg(not(target_os = "macos"))]\n    let package_managed = cfg!(target_os = "linux");'
+            if mod_text.count(linux_policy) != 1:
+                raise SystemExit('Could not find the Linux package-update policy in crates/kiri/src/ui/mod.rs')
+            mod_text = mod_text.replace(linux_policy, linux_policy.replace('cfg!(target_os = "linux")', 'false'), 1)
 
         old_reopen = '    let script = "while /bin/kill -0 \\"$1\\" 2>/dev/null; do /bin/sleep 0.2; done; exec /usr/bin/open \\"$2\\"";'
         new_reopen = '    let script = if cfg!(target_os = "macos") { "while /bin/kill -0 \\"$1\\" 2>/dev/null; do /bin/sleep 0.2; done; exec /usr/bin/open \\"$2\\"" } else { "while /bin/kill -0 \\"$1\\" 2>/dev/null; do /bin/sleep 0.2; done; exec \\"$2\\" ui" };'
