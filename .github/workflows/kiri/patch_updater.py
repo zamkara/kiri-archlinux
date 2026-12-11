@@ -43,6 +43,8 @@ LINUX_UPDATE_MOD = """pub mod update {
         env!("CARGO_PKG_VERSION").to_owned()
     }
 
+    pub use crate::update::is_test_build;
+
     pub fn newer(candidate: &str, current: &str) -> bool {
         let cur = if current == env!("CARGO_PKG_VERSION") {
             current_arch_version()
@@ -291,6 +293,11 @@ LINUX_UPDATE_MOD = """pub mod update {
 
     pub fn start_engine() -> io::Result<()> {
         Err(super::engine_down())
+    }
+
+    pub fn stop_engine() -> io::Result<()> {
+        // Linux's engine is managed by systemd.
+        Ok(())
     }
 }"""
 
